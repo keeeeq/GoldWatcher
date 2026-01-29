@@ -3,6 +3,7 @@
 
 # 金融数据
 akshare>=1.10.0
+yfinance>=0.2.0
 
 # Web 框架与可视化
 streamlit>=1.30.0

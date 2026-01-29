@@ -243,6 +243,65 @@ def fetch_international_gold_price() -> Optional[Dict]:
         return None
 
 
+# ============ 海外备用源：Yahoo Finance ============
+
+def fetch_gold_price_yfinance() -> Optional[Dict]:
+    """
+    Tier 2 降级方案：从 Yahoo Finance 获取国际金价并换算。
+    
+    当国内源无法访问时（如 Streamlit Cloud），使用此源。
+    
+    逻辑：
+    1. 获取 COMEX 黄金期货 (GC=F) 美元价格
+    2. 获取 USD/CNY 实时汇率 (CNY=X)
+    3. 换算：USD/oz * 汇率 / 31.1035 = CNY/g
+    """
+    logger.info("尝试从 Yahoo Finance 获取国际金价 (GC=F)...")
+    
+    try:
+        import yfinance as yf
+        
+        # 获取黄金和汇率数据 (1天历史数据比 info 接口更稳定且快)
+        gold = yf.Ticker("GC=F")
+        cny = yf.Ticker("CNY=X")
+        
+        gold_hist = gold.history(period="2d")
+        cny_hist = cny.history(period="1d")
+        
+        if not gold_hist.empty and not cny_hist.empty:
+            # 获取最新价格
+            price_usd = float(gold_hist["Close"].iloc[-1])
+            prev_close_usd = float(gold_hist["Close"].iloc[-2]) if len(gold_hist) > 1 else price_usd
+            
+            rate = float(cny_hist["Close"].iloc[-1])
+            
+            # 换算为人民币/克
+            price_cny = (price_usd * rate) / 31.1035
+            prev_price_cny = (prev_close_usd * rate) / 31.1035
+            
+            change_pct = ((price_usd - prev_close_usd) / prev_close_usd) * 100
+            change_val = price_cny - prev_price_cny
+            
+            logger.info(f"Yahoo Finance: ${price_usd:.2f} * {rate:.2f} = ¥{price_cny:.2f}/g")
+            
+            return {
+                "name": "Au(T+D) [国际换算]",
+                "price": round(price_cny, 2),
+                "change": round(change_pct, 2),
+                "change_value": round(change_val, 2),
+                "high": 0, "low": 0, "open": 0, # 简化的数据
+                "date": str(gold_hist.index[-1].date()),
+                "source": "Yahoo Finance (国际换算)",
+                "is_real": True,
+                "note": f"基于 GC=F ${price_usd:.1f} 换算",
+            }
+            
+    except Exception as e:
+        log_exception(logger, e, "Yahoo Finance 获取失败")
+    
+    return None
+
+
 # ============ 综合获取函数 ============
 
 def get_latest_price_info() -> Dict:
@@ -289,7 +348,13 @@ def get_latest_price_info() -> Dict:
             result["gold"] = gold_data
             result["data_source"] = "新浪财经"
         else:
-            logger.error("所有金价数据源均失败！")
+            # 兜底：Yahoo Finance (海外源)
+            gold_data = fetch_gold_price_yfinance()
+            if gold_data:
+                result["gold"] = gold_data
+                result["data_source"] = "Yahoo F. (国际换算)"
+            else:
+                logger.error("所有金价数据源均失败！")
     
     # 2. 获取 Ag(T+D)
     silver_data = fetch_silver_price_akshare()
