@@ -1,0 +1,27 @@
+# GoldWatcher Pro 依赖包
+# 使用 pip install -r requirements.txt 安装
+
+# 金融数据
+akshare>=1.10.0
+
+# Web 框架与可视化
+streamlit>=1.30.0
+plotly>=5.18.0
+
+# 知识图谱
+networkx>=3.0
+pyvis>=0.3.0
+
+# LLM 集成
+openai>=1.0.0
+
+# 数据处理
+pandas>=2.0.0
+numpy>=1.24.0
+scipy>=1.10.0
+
+# 环境配置
+python-dotenv>=1.0.0
+
+# 网络请求
+requests>=2.31.0
